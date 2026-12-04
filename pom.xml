@@ -14,7 +14,6 @@
 	<modules>
 		<module>stats-service</module>
 		<module>main-service</module>
-		<module>stats-service/stats-dto</module>
 	</modules>
 
 	<groupId>ru.practicum</groupId>
