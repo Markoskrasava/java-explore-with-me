@@ -13,6 +13,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import ru.practicum.dto.EndpointHitDto;
 import ru.practicum.dto.ViewStatsDto;
 
+import java.net.URI;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -20,11 +21,13 @@ import java.util.List;
 @Service
 public class StatsClient {
     private final RestTemplate rest;
+    private final String serverUrl;
 
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     public StatsClient(@Value("${stats-server.url:http://localhost:9090}") String serverUrl,
                        RestTemplateBuilder builder) {
+        this.serverUrl = serverUrl;
         this.rest = builder
                 .uriTemplateHandler(new DefaultUriBuilderFactory(serverUrl))
                 .build();
@@ -36,7 +39,8 @@ public class StatsClient {
     }
 
     public List<ViewStatsDto> getStats(LocalDateTime start, LocalDateTime end, List<String> uris, boolean unique) {
-        UriComponentsBuilder builder = UriComponentsBuilder.fromPath("/stats")
+        UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(serverUrl)
+                .path("/stats")
                 .queryParam("start", start.format(FORMATTER))
                 .queryParam("end", end.format(FORMATTER))
                 .queryParam("unique", unique);
@@ -45,8 +49,10 @@ public class StatsClient {
             builder.queryParam("uris", String.join(",", uris));
         }
 
+        URI uri = builder.build().toUri();
+
         ResponseEntity<List<ViewStatsDto>> response = rest.exchange(
-                builder.toUriString(),
+                uri,
                 HttpMethod.GET,
                 null,
                 new ParameterizedTypeReference<>() {}
