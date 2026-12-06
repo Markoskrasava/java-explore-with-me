@@ -1,5 +1,6 @@
 package ru.practicum.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -27,8 +28,11 @@ public class StatsController {
     @GetMapping("/stats")
     public List<ViewStatsDto> getAllStats(@RequestParam @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime start,
                                           @RequestParam @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime end,
-                                          @RequestParam(required = false) List<String> uris,
-                                          @RequestParam(defaultValue = "false") boolean unique) {
+                                          @RequestParam(defaultValue = "false") boolean unique,
+                                          HttpServletRequest request) {
+        String[] urisArray = request.getParameterValues("uris");
+        List<String> uris = (urisArray != null) ? List.of(urisArray) : null;
+
         if (unique) {
             return statsService.findUniqueStats(start, end, uris);
         }
