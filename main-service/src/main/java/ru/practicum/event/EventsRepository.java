@@ -11,6 +11,7 @@ import java.util.Optional;
 
 @Repository
 public interface EventsRepository extends JpaRepository<Event, Long>, JpaSpecificationExecutor<Event> {
+
     Page<Event> findAllByInitiatorId(Long userId, Pageable pageable);
 
     Optional<Event> findByIdAndInitiatorId(Long eventId, Long userId);
