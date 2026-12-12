@@ -20,7 +20,7 @@ public interface EventService {
                                               LocalDateTime rangeEnd, Boolean onlyAvailable, String sort,
                                               Integer from, Integer size);
 
-    EventFullDto getEventById(Long eventId);
+    EventFullDto getEventById(Long eventId, String ip);
 
     List<EventShortDto> getAllEventsByUserId(Long userId, Integer from, Integer size);
 

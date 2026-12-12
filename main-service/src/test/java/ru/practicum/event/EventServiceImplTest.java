@@ -143,7 +143,7 @@ class EventServiceImplTest {
         NewEventDto dto = buildNewEventDto(category.getId(), LocalDateTime.now().plusHours(1));
 
         assertThatThrownBy(() -> eventService.postNewEvent(initiator.getId(), dto))
-                .isInstanceOf(ConflictException.class);
+                .isInstanceOf(ValidationException.class);
     }
 
     @Test
@@ -235,7 +235,7 @@ class EventServiceImplTest {
         dto.setEventDate(LocalDateTime.now().plusHours(1));
 
         assertThatThrownBy(() -> eventService.patchEventByUser(initiator.getId(), saved.getId(), dto))
-                .isInstanceOf(ConflictException.class);
+                .isInstanceOf(ValidationException.class);
     }
 
     @Test
@@ -360,8 +360,6 @@ class EventServiceImplTest {
                 .isInstanceOf(NotFoundException.class);
     }
 
-    // ==================== PUBLIC ====================
-
     @Test
     void getAllEventsByFilters_shouldReturnOnlyPublished() {
         saveEvent("P", initiator, category, State.PENDING, 0, LocalDateTime.now().plusDays(5));
@@ -447,7 +445,7 @@ class EventServiceImplTest {
         Event saved = saveEvent("Опубликованное", initiator, category, State.PUBLISHED, 0,
                 LocalDateTime.now().plusDays(5));
 
-        EventFullDto result = eventService.getEventById(saved.getId());
+        EventFullDto result = eventService.getEventById(saved.getId(), "127.0.0.1");
 
         assertThat(result.getId()).isEqualTo(saved.getId());
         verify(statsClient, times(1)).hit(any(EndpointHitDto.class));
@@ -458,17 +456,16 @@ class EventServiceImplTest {
         Event saved = saveEvent("Pending", initiator, category, State.PENDING, 0,
                 LocalDateTime.now().plusDays(5));
 
-        assertThatThrownBy(() -> eventService.getEventById(saved.getId()))
+        assertThatThrownBy(() -> eventService.getEventById(saved.getId(), "127.0.0.1"))
                 .isInstanceOf(NotFoundException.class);
     }
 
     @Test
     void getEventById_notFound_shouldThrowNotFound() {
-        assertThatThrownBy(() -> eventService.getEventById(999L))
+        assertThatThrownBy(() -> eventService.getEventById(999L, "127.0.0.1"))
                 .isInstanceOf(NotFoundException.class);
     }
 
-    // ==================== DELEGATION ====================
 
     @Test
     void getEventRequests_shouldDelegateToRequestService() {

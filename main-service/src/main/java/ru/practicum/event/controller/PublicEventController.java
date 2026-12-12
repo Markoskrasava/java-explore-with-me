@@ -1,5 +1,6 @@
 package ru.practicum.event.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
@@ -30,7 +31,7 @@ public class PublicEventController {
     }
 
     @GetMapping("/{eventId}")
-    public EventFullDto getEventById(@PathVariable Long eventId) {
-        return eventService.getEventById(eventId);
+    public EventFullDto getEventById(@PathVariable Long eventId, HttpServletRequest request) {
+        return eventService.getEventById(eventId, request.getRemoteAddr());
     }
 }

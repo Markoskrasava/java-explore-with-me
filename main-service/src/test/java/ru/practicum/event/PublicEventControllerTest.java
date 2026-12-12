@@ -197,7 +197,8 @@ class PublicEventControllerTest {
 
     @Test
     void getEventById_shouldReturn200AndDto() throws Exception {
-        when(eventService.getEventById(1L)).thenReturn(buildFullDto(1L, "Событие"));
+        when(eventService.getEventById(eq(1L), anyString()))
+                .thenReturn(buildFullDto(1L, "Событие"));
 
         mockMvc.perform(get("/events/1"))
                 .andExpect(status().isOk())
@@ -208,7 +209,7 @@ class PublicEventControllerTest {
 
     @Test
     void getEventById_whenNotFound_shouldReturn404() throws Exception {
-        when(eventService.getEventById(999L))
+        when(eventService.getEventById(eq(999L), anyString()))
                 .thenThrow(new NotFoundException("Событие с id=999 не найдено"));
 
         mockMvc.perform(get("/events/999"))

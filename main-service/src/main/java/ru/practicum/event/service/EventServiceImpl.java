@@ -55,7 +55,7 @@ public class EventServiceImpl implements EventService {
                 .orElseThrow(() -> new NotFoundException("Категория с id=" + newEventDto.getCategory() + " не найдена"));
 
         if (newEventDto.getEventDate().isBefore(LocalDateTime.now().plusHours(2))) {
-            throw new ConflictException("Дата события должна быть не раньше, чем через два часа от текущего момента");
+            throw new ValidationException("Дата события должна быть не раньше, чем через два часа от текущего момента");
         }
 
         Event event = eventMapper.toEvent(newEventDto);
@@ -106,7 +106,7 @@ public class EventServiceImpl implements EventService {
         }
 
         if (dto.getEventDate() != null && dto.getEventDate().isBefore(LocalDateTime.now().plusHours(2))) {
-            throw new ConflictException("Дата события должна быть не раньше, чем через два часа от текущего момента");
+            throw new ValidationException("Дата события должна быть не раньше, чем через два часа от текущего момента");
         }
 
         Category category = null;
@@ -163,7 +163,7 @@ public class EventServiceImpl implements EventService {
                 .orElseThrow(() -> new NotFoundException("Событие с id=" + eventId + " не найдено"));
 
         if (dto.getEventDate() != null && dto.getEventDate().isBefore(LocalDateTime.now().plusHours(1))) {
-            throw new ConflictException("Дата события должна быть не раньше, чем через час от текущего момента");
+            throw new NotFoundException("Дата события должна быть не раньше, чем через час от текущего момента");
         }
 
         Category category = null;
@@ -244,7 +244,7 @@ public class EventServiceImpl implements EventService {
 
     @Override
     @Transactional(readOnly = true)
-    public EventFullDto getEventById(Long eventId) {
+    public EventFullDto getEventById(Long eventId, String ip) {
         Event event = eventRepository.findById(eventId)
                 .orElseThrow(() -> new NotFoundException("Событие с id=" + eventId + " не найдено"));
 
@@ -256,7 +256,7 @@ public class EventServiceImpl implements EventService {
             EndpointHitDto hit = new EndpointHitDto();
             hit.setApp("ewm-main-service");
             hit.setUri("/events/" + eventId);
-            hit.setIp("127.0.0.1");
+            hit.setIp(ip);
             hit.setTimestamp(LocalDateTime.now());
             statsClient.hit(hit);
         } catch (Exception e) {
