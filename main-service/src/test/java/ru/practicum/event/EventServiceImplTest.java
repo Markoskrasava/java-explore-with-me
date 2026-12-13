@@ -235,7 +235,7 @@ class EventServiceImplTest {
         dto.setEventDate(LocalDateTime.now().plusHours(1));
 
         assertThatThrownBy(() -> eventService.patchEventByUser(initiator.getId(), saved.getId(), dto))
-                .isInstanceOf(ConflictException.class);
+                .isInstanceOf(ValidationException.class);
     }
 
     @Test

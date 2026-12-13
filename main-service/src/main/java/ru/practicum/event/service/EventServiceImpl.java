@@ -112,7 +112,7 @@ public class EventServiceImpl implements EventService {
         }
 
         if (dto.getEventDate() != null && dto.getEventDate().isBefore(LocalDateTime.now().plusHours(2))) {
-            throw new ConflictException("Дата события должна быть не раньше, чем через два часа от текущего момента");
+            throw new ValidationException("Дата события должна быть не раньше, чем через два часа от текущего момента");
         }
 
         Category category = null;
@@ -169,7 +169,7 @@ public class EventServiceImpl implements EventService {
                 .orElseThrow(() -> new NotFoundException("Событие с id=" + eventId + " не найдено"));
 
         if (dto.getEventDate() != null && dto.getEventDate().isBefore(LocalDateTime.now().plusHours(1))) {
-            throw new ConflictException("Дата события должна быть не раньше, чем через час от текущего момента");
+            throw new ValidationException("Дата события должна быть не раньше, чем через час от текущего момента");
         }
 
         Category category = null;
