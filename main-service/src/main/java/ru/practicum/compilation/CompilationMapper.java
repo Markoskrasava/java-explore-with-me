@@ -14,6 +14,7 @@ import ru.practicum.event.model.Event;
 import ru.practicum.request.RequestRepository;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -32,9 +33,10 @@ public class CompilationMapper {
         compilation.setPinned(dto.getPinned() != null ? dto.getPinned() : false);
         compilation.setTitle(dto.getTitle());
 
-        if (dto.getEvents() != null && !dto.getEvents().isEmpty()) {
-            List<Event> events = eventsRepository.findAllById(dto.getEvents());
-            compilation.setEvents(events);
+        if (dto.getEvents() == null || dto.getEvents().isEmpty()) {
+            compilation.setEvents(new ArrayList<>());
+        } else {
+            compilation.setEvents(eventsRepository.findAllById(dto.getEvents()));
         }
         return compilation;
     }
@@ -45,19 +47,24 @@ public class CompilationMapper {
         compilationDto.setPinned(compilation.getPinned());
         compilationDto.setTitle(compilation.getTitle());
 
-        if (compilation.getEvents() != null && !compilation.getEvents().isEmpty()) {
-            Map<Long, Long> views = getViewsBatch(compilation.getEvents());
-            Map<Long, Long> confirmed = getConfirmedBatch(compilation.getEvents());
-
-            compilationDto.setEvents(compilation.getEvents().stream()
-                    .map(event -> {
-                        var dto = eventMapper.toEventShortDto(event);
-                        dto.setViews(views.getOrDefault(event.getId(), 0L));
-                        dto.setConfirmedRequests(confirmed.getOrDefault(event.getId(), 0L));
-                        return dto;
-                    })
-                    .toList());
+        List<Event> events = compilation.getEvents();
+        if (events == null || events.isEmpty()) {
+            compilationDto.setEvents(List.of());
+            return compilationDto;
         }
+
+        Map<Long, Long> views = getViewsBatch(events);
+        Map<Long, Long> confirmed = getConfirmedBatch(events);
+
+        compilationDto.setEvents(events.stream()
+                .map(event -> {
+                    var dto = eventMapper.toEventShortDto(event);
+                    dto.setViews(views.getOrDefault(event.getId(), 0L));
+                    dto.setConfirmedRequests(confirmed.getOrDefault(event.getId(), 0L));
+                    return dto;
+                })
+                .toList());
+
         return compilationDto;
     }
 
