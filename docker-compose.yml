@@ -56,7 +56,7 @@ services:
       ewm-db:
         condition: service_healthy
       stats-server:
-        condition: service_healthy
+        condition: service_started
     environment:
       - SPRING_DATASOURCE_URL=jdbc:postgresql://ewm-db:5432/ewm-main
       - SPRING_DATASOURCE_USERNAME=root
