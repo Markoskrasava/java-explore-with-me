@@ -22,6 +22,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -36,7 +37,7 @@ public class RequestServiceImpl implements RequestService {
     @Override
     @Transactional
     public ParticipationRequestDto postNewRequest(Long userId, Long eventId) {
-        Event event = eventsRepository.findById(eventId)
+        Event event = eventsRepository.findByIdForUpdate(eventId)
                 .orElseThrow(() -> new NotFoundException("Событие с id=" + eventId + " не найдено"));
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new NotFoundException("Пользователь с id=" + userId + " не найден"));
@@ -53,19 +54,19 @@ public class RequestServiceImpl implements RequestService {
             throw new ConflictException("Вы уже подали заявку на это событие");
         }
 
-        long confirmedCount = requestRepository.countByEventIdAndStatus(eventId, Status.CONFIRMED);
-        if (event.getParticipantLimit() > 0 && confirmedCount >= event.getParticipantLimit()) {
-            throw new ConflictException("Достигнут лимит участников для этого события");
-        }
-
         Request request = new Request();
         request.setCreated(LocalDateTime.now().truncatedTo(ChronoUnit.MICROS));
         request.setEvent(event);
         request.setRequester(user);
 
-        if (!event.getRequestModeration() || event.getParticipantLimit() == 0) {
-            request.setStatus(Status.CONFIRMED);
+        boolean autoConfirm = !event.getRequestModeration() || event.getParticipantLimit() == 0;
+        if (autoConfirm) {
+            confirmBatch(event, List.of(request));
         } else {
+            long confirmed = requestRepository.countByEventIdAndStatus(eventId, Status.CONFIRMED);
+            if (event.getParticipantLimit() > 0 && confirmed >= event.getParticipantLimit()) {
+                throw new ConflictException("Достигнут лимит участников для этого события");
+            }
             request.setStatus(Status.PENDING);
         }
 
@@ -78,7 +79,7 @@ public class RequestServiceImpl implements RequestService {
     public EventRequestStatusUpdateResult changeRequestStatus(
             Long userId, Long eventId, EventRequestStatusUpdateRequest dto) {
 
-        Event event = eventsRepository.findById(eventId)
+        Event event = eventsRepository.findByIdForUpdate(eventId)
                 .orElseThrow(() -> new NotFoundException("Событие с id=" + eventId + " не найдено"));
 
         if (!event.getInitiator().getId().equals(userId)) {
@@ -108,40 +109,10 @@ public class RequestServiceImpl implements RequestService {
         List<Request> rejected = new ArrayList<>();
 
         if (dto.getStatus() == Status.CONFIRMED) {
-            long alreadyConfirmed = requestRepository.countByEventIdAndStatus(eventId, Status.CONFIRMED);
-
-            if (event.getParticipantLimit() > 0) {
-                long available = event.getParticipantLimit() - alreadyConfirmed;
-
-                if (available < requests.size()) {
-                    throw new ConflictException("Достигнут лимит участников для этого события");
-                }
-
-                for (Request request : requests) {
-                    request.setStatus(Status.CONFIRMED);
-                    confirmed.add(request);
-                }
-
-                if (alreadyConfirmed + requests.size() >= event.getParticipantLimit()) {
-                    Set<Long> confirmedIds = requests.stream()
-                            .map(Request::getId)
-                            .collect(Collectors.toSet());
-
-                    List<Request> remaining = requestRepository.findAllByEventIdAndStatus(eventId, Status.PENDING);
-
-                    for (Request request : remaining) {
-                        if (!confirmedIds.contains(request.getId())) {
-                            request.setStatus(Status.REJECTED);
-                            rejected.add(request);
-                        }
-                    }
-                }
-            } else {
-                for (Request request : requests) {
-                    request.setStatus(Status.CONFIRMED);
-                    confirmed.add(request);
-                }
-            }
+            // тот же единый механизм, что и для авто-подтверждения
+            ConfirmResult result = confirmBatch(event, requests);
+            confirmed.addAll(result.confirmed());
+            rejected.addAll(result.autoRejected());
         } else if (dto.getStatus() == Status.REJECTED) {
             for (Request request : requests) {
                 request.setStatus(Status.REJECTED);
@@ -202,4 +173,43 @@ public class RequestServiceImpl implements RequestService {
                 .map(requestMapper::toDto)
                 .toList();
     }
+
+    private ConfirmResult confirmBatch(Event event, List<Request> toConfirm) {
+        long limit = event.getParticipantLimit();
+        if (limit == 0) {
+            for (Request r : toConfirm) {
+                r.setStatus(Status.CONFIRMED);
+            }
+            return new ConfirmResult(toConfirm, List.of());
+        }
+
+        long alreadyConfirmed = requestRepository.countByEventIdAndStatus(event.getId(), Status.CONFIRMED);
+        if (alreadyConfirmed + toConfirm.size() > limit) {
+            throw new ConflictException("Достигнут лимит участников для этого события");
+        }
+
+        for (Request r : toConfirm) {
+            r.setStatus(Status.CONFIRMED);
+        }
+
+        List<Request> autoRejected = new ArrayList<>();
+        if (alreadyConfirmed + toConfirm.size() == limit) {
+            Set<Long> justConfirmedIds = toConfirm.stream()
+                    .map(Request::getId)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
+
+            for (Request r : requestRepository.findAllByEventIdAndStatus(event.getId(), Status.PENDING)) {
+                if (!justConfirmedIds.contains(r.getId())) {
+                    r.setStatus(Status.REJECTED);
+                    autoRejected.add(r);
+                }
+            }
+        }
+        return new ConfirmResult(toConfirm, autoRejected);
+    }
+
+    private record ConfirmResult(List<Request> confirmed, List<Request> autoRejected) {}
 }
+
+

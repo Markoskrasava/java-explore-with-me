@@ -7,8 +7,12 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import ru.practicum.compilation.CompilationRepository;
+import ru.practicum.event.EventsRepository;
+import ru.practicum.event.model.Event;
 import ru.practicum.exception.ConflictException;
 import ru.practicum.exception.NotFoundException;
+import ru.practicum.request.RequestRepository;
 import ru.practicum.user.UserMapper;
 import ru.practicum.user.UserRepository;
 import ru.practicum.user.dto.NewUserRequest;
@@ -21,6 +25,9 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
+    private final CompilationRepository compilationRepository;
+    private final RequestRepository requestRepository;
+    private final EventsRepository eventsRepository;
     private final UserRepository userRepository;
     private final UserMapper userMapper;
 
@@ -61,7 +68,22 @@ public class UserServiceImpl implements UserService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new NotFoundException("Пользователь с id=" + userId + " не найден"));
 
+        List<Event> events = eventsRepository.findAllByInitiatorId(userId);
+
+        if (!events.isEmpty()) {
+            List<Long> eventIds = events.stream().map(Event::getId).toList();
+
+            requestRepository.deleteAllByEventIdIn(eventIds);
+
+            compilationRepository.deleteEventLinksByEventIds(eventIds);
+
+            eventsRepository.deleteAll(events);
+        }
+
+        requestRepository.deleteAllByRequesterId(userId);
+
         userRepository.delete(user);
-        log.info("Удален пользователь: id={}", userId);
+        log.info("Удалён пользователь: id={}, вместе с {} событиями и связанными заявками",
+                userId, events.size());
     }
 }

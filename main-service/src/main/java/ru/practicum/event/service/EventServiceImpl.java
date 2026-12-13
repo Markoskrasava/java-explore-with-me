@@ -1,9 +1,13 @@
 package ru.practicum.event.service;
 
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,9 +24,11 @@ import ru.practicum.exception.ConflictException;
 import ru.practicum.exception.NotFoundException;
 import ru.practicum.exception.ValidationException;
 import ru.practicum.request.RequestRepository;
+import ru.practicum.request.Status;
 import ru.practicum.request.dto.EventRequestStatusUpdateRequest;
 import ru.practicum.request.dto.EventRequestStatusUpdateResult;
 import ru.practicum.request.dto.ParticipationRequestDto;
+import ru.practicum.request.model.Request;
 import ru.practicum.request.service.RequestService;
 import ru.practicum.user.UserRepository;
 import ru.practicum.user.model.User;
@@ -106,7 +112,7 @@ public class EventServiceImpl implements EventService {
         }
 
         if (dto.getEventDate() != null && dto.getEventDate().isBefore(LocalDateTime.now().plusHours(2))) {
-            throw new ValidationException("Дата события должна быть не раньше, чем через два часа от текущего момента");
+            throw new ConflictException("Дата события должна быть не раньше, чем через два часа от текущего момента");
         }
 
         Category category = null;
@@ -163,7 +169,7 @@ public class EventServiceImpl implements EventService {
                 .orElseThrow(() -> new NotFoundException("Событие с id=" + eventId + " не найдено"));
 
         if (dto.getEventDate() != null && dto.getEventDate().isBefore(LocalDateTime.now().plusHours(1))) {
-            throw new ValidationException("Дата события должна быть не раньше, чем через час от текущего момента");
+            throw new ConflictException("Дата события должна быть не раньше, чем через час от текущего момента");
         }
 
         Category category = null;
@@ -214,30 +220,37 @@ public class EventServiceImpl implements EventService {
             throw new ValidationException("rangeStart не может быть позже rangeEnd");
         }
 
-        if (rangeStart == null) {
+        if (rangeStart == null && rangeEnd == null) {
             rangeStart = LocalDateTime.now();
         }
 
         Specification<Event> spec = buildPublicSpec(text, categories, paid, rangeStart, rangeEnd, onlyAvailable);
-        Pageable pageable = PageRequest.of(from / size, size);
 
-        List<Event> events = eventRepository.findAll(spec, pageable).getContent();
+        boolean sortByViews = "VIEWS".equalsIgnoreCase(sort);
+        Sort dbSort = "EVENT_DATE".equalsIgnoreCase(sort)
+                ? Sort.by(Sort.Direction.ASC, "eventDate")
+                : Sort.unsorted();
 
-        if (Boolean.TRUE.equals(onlyAvailable)) {
-            Map<Long, Long> confirmed = getConfirmedBatch(events);
+        List<Event> events;
+        if (!sortByViews) {
+            Pageable pageable = PageRequest.of(from / size, size, dbSort);
+            events = eventRepository.findAll(spec, pageable).getContent();
+        } else {
+            events = eventRepository.findAll(spec, dbSort);
+
+            Map<Long, Long> views = getViewsBatch(events);
             events = events.stream()
-                    .filter(e -> e.getParticipantLimit() == 0
-                            || confirmed.getOrDefault(e.getId(), 0L) < e.getParticipantLimit())
+                    .sorted((a, b) -> Long.compare(
+                            views.getOrDefault(b.getId(), 0L),
+                            views.getOrDefault(a.getId(), 0L)))
                     .toList();
+
+            int fromIdx = Math.min(from, events.size());
+            int toIdx = Math.min(from + size, events.size());
+            events = events.subList(fromIdx, toIdx);
         }
 
         List<EventShortDto> dtos = enrichShortDtos(events);
-
-        if ("VIEWS".equalsIgnoreCase(sort)) {
-            dtos = dtos.stream()
-                    .sorted((a, b) -> Long.compare(b.getViews(), a.getViews()))
-                    .toList();
-        }
 
         try {
             EndpointHitDto hit = new EndpointHitDto();
@@ -398,6 +411,23 @@ public class EventServiceImpl implements EventService {
             if (rangeEnd != null) {
                 predicates = cb.and(predicates, cb.lessThanOrEqualTo(root.get("eventDate"), rangeEnd));
             }
+
+            if (Boolean.TRUE.equals(onlyAvailable)) {
+                Subquery<Long> confirmedCount = query.subquery(Long.class);
+                Root<Request> req = confirmedCount.from(Request.class);
+                confirmedCount.select(cb.count(req))
+                        .where(
+                                cb.equal(req.get("event").get("id"), root.get("id")),
+                                cb.equal(req.get("status"), Status.CONFIRMED)
+                        );
+
+                Expression<Long> limit = root.get("participantLimit").as(Long.class);
+                predicates = cb.and(predicates, cb.or(
+                        cb.equal(root.get("participantLimit"), 0),
+                        cb.greaterThan(limit, confirmedCount)
+                ));
+            }
+
             return predicates;
         };
     }

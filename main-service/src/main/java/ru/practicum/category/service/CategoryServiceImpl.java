@@ -14,6 +14,7 @@ import ru.practicum.category.model.Category;
 import ru.practicum.event.EventsRepository;
 import ru.practicum.exception.ConflictException;
 import ru.practicum.exception.NotFoundException;
+import ru.practicum.exception.ValidationException;
 
 import java.util.List;
 
@@ -76,11 +77,25 @@ public class CategoryServiceImpl implements CategoryService {
     @Override
     @Transactional(readOnly = true)
     public List<CategoryDto> getAllCategories(Integer from, Integer size) {
-        Pageable pageable = PageRequest.of(from / size, size);
+        validatePagination(from, size);
 
-        return categoryRepository.findAll(pageable).getContent().stream()
+        Pageable pageable = PageRequest.of(0, from + size);
+        List<Category> page = categoryRepository.findAll(pageable).getContent();
+
+        return page.stream()
+                .skip(from)
+                .limit(size)
                 .map(categoryMapper::toCategoryDto)
                 .toList();
+    }
+
+    private void validatePagination(Integer from, Integer size) {
+        if (from == null || from < 0) {
+            throw new ValidationException("Параметр from не может быть отрицательным");
+        }
+        if (size == null || size <= 0) {
+            throw new ValidationException("Параметр size должен быть больше нуля");
+        }
     }
 
     @Override
