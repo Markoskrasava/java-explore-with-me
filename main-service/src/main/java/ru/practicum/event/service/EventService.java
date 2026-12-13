@@ -18,7 +18,7 @@ public interface EventService {
 
     List<EventShortDto> getAllEventsByFilters(String text, List<Long> categories, Boolean paid, LocalDateTime rangeStart,
                                               LocalDateTime rangeEnd, Boolean onlyAvailable, String sort,
-                                              Integer from, Integer size);
+                                              Integer from, Integer size, String ip);
 
     EventFullDto getEventById(Long eventId, String ip);
 

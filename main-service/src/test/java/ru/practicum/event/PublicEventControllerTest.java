@@ -85,7 +85,7 @@ class PublicEventControllerTest {
     void getAllEventsByFilters_withoutFilters_shouldReturn200AndList() throws Exception {
         when(eventService.getAllEventsByFilters(
                 isNull(), isNull(), isNull(), isNull(), isNull(),
-                eq(false), isNull(), eq(0), eq(10)))
+                eq(false), isNull(), eq(0), eq(10), eq("127.0.0.1")))
                 .thenReturn(List.of(buildShortDto(1L, "A"), buildShortDto(2L, "B")));
 
         mockMvc.perform(get("/events"))
@@ -101,7 +101,7 @@ class PublicEventControllerTest {
     void getAllEventsByFilters_withTextAndCategories_shouldPassParamsToService() throws Exception {
         when(eventService.getAllEventsByFilters(
                 eq("дрель"), eq(List.of(1L, 2L)), isNull(), isNull(), isNull(),
-                eq(false), isNull(), eq(0), eq(10)))
+                eq(false), isNull(), eq(0), eq(10), eq("127.0.0.1")))
                 .thenReturn(List.of(buildShortDto(1L, "Дрель")));
 
         mockMvc.perform(get("/events")
@@ -115,7 +115,7 @@ class PublicEventControllerTest {
     void getAllEventsByFilters_withPaidAndOnlyAvailable_shouldPassParamsToService() throws Exception {
         when(eventService.getAllEventsByFilters(
                 isNull(), isNull(), eq(true), isNull(), isNull(),
-                eq(true), isNull(), eq(0), eq(10)))
+                eq(true), isNull(), eq(0), eq(10), eq("127.0.0.1")))
                 .thenReturn(List.of());
 
         mockMvc.perform(get("/events")
@@ -133,7 +133,7 @@ class PublicEventControllerTest {
 
         when(eventService.getAllEventsByFilters(
                 isNull(), isNull(), isNull(), eq(start), eq(end),
-                eq(false), isNull(), eq(0), eq(10)))
+                eq(false), isNull(), eq(0), eq(10), eq("127.0.0.1")))
                 .thenReturn(List.of());
 
         mockMvc.perform(get("/events")
@@ -146,7 +146,7 @@ class PublicEventControllerTest {
     void getAllEventsByFilters_withSort_shouldPassParamToService() throws Exception {
         when(eventService.getAllEventsByFilters(
                 isNull(), isNull(), isNull(), isNull(), isNull(),
-                eq(false), eq("VIEWS"), eq(0), eq(10)))
+                eq(false), eq("VIEWS"), eq(0), eq(10), eq("127.0.0.1")))
                 .thenReturn(List.of());
 
         mockMvc.perform(get("/events").param("sort", "VIEWS"))
@@ -157,7 +157,7 @@ class PublicEventControllerTest {
     void getAllEventsByFilters_withPagination_shouldPassParamsToService() throws Exception {
         when(eventService.getAllEventsByFilters(
                 isNull(), isNull(), isNull(), isNull(), isNull(),
-                eq(false), isNull(), eq(5), eq(3)))
+                eq(false), isNull(), eq(5), eq(3), eq("127.0.0.1")))
                 .thenReturn(List.of());
 
         mockMvc.perform(get("/events")
@@ -170,7 +170,7 @@ class PublicEventControllerTest {
     void getAllEventsByFilters_emptyResult_shouldReturnEmptyArray() throws Exception {
         when(eventService.getAllEventsByFilters(
                 isNull(), isNull(), isNull(), isNull(), isNull(),
-                eq(false), isNull(), eq(0), eq(10)))
+                eq(false), isNull(), eq(0), eq(10), eq("127.0.0.1")))
                 .thenReturn(List.of());
 
         mockMvc.perform(get("/events"))
@@ -186,7 +186,7 @@ class PublicEventControllerTest {
 
         when(eventService.getAllEventsByFilters(
                 isNull(), isNull(), isNull(), eq(start), eq(end),
-                eq(false), isNull(), eq(0), eq(10)))
+                eq(false), isNull(), eq(0), eq(10), eq("127.0.0.1")))
                 .thenThrow(new ValidationException("rangeStart не может быть позже rangeEnd"));
 
         mockMvc.perform(get("/events")

@@ -209,7 +209,7 @@ public class EventServiceImpl implements EventService {
     public List<EventShortDto> getAllEventsByFilters(String text, List<Long> categories, Boolean paid,
                                                      LocalDateTime rangeStart, LocalDateTime rangeEnd,
                                                      Boolean onlyAvailable, String sort,
-                                                     Integer from, Integer size) {
+                                                     Integer from, Integer size, String ip) {
         if (rangeStart != null && rangeEnd != null && rangeStart.isAfter(rangeEnd)) {
             throw new ValidationException("rangeStart не может быть позже rangeEnd");
         }
@@ -237,6 +237,17 @@ public class EventServiceImpl implements EventService {
             dtos = dtos.stream()
                     .sorted((a, b) -> Long.compare(b.getViews(), a.getViews()))
                     .toList();
+        }
+
+        try {
+            EndpointHitDto hit = new EndpointHitDto();
+            hit.setApp("ewm-main-service");
+            hit.setUri("/events");
+            hit.setIp(ip);
+            hit.setTimestamp(LocalDateTime.now());
+            statsClient.hit(hit);
+        } catch (Exception e) {
+            log.warn("Не удалось отправить hit в stats-server", e);
         }
 
         return dtos;

@@ -366,7 +366,7 @@ class EventServiceImplTest {
         saveEvent("Pub", initiator, category, State.PUBLISHED, 0, LocalDateTime.now().plusDays(6));
 
         List<EventShortDto> result = eventService.getAllEventsByFilters(
-                null, null, null, null, null, null, null, 0, 10);
+                null, null, null, null, null, null, null, 0, 10, "127.0.0.1");
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getTitle()).isEqualTo("Pub");
@@ -380,7 +380,7 @@ class EventServiceImplTest {
                 LocalDateTime.now().plusDays(6));
 
         List<EventShortDto> result = eventService.getAllEventsByFilters(
-                "дрель", null, null, null, null, null, null, 0, 10);
+                "дрель", null, null, null, null, null, null, 0, 10, "127.0.0.1");
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getTitle()).contains("Дрель");
@@ -392,7 +392,7 @@ class EventServiceImplTest {
         LocalDateTime end = LocalDateTime.now().plusDays(1);
 
         assertThatThrownBy(() -> eventService.getAllEventsByFilters(
-                null, null, null, start, end, null, null, 0, 10))
+                null, null, null, start, end, null, null, 0, 10, "127.0.0.1"))
                 .isInstanceOf(ValidationException.class);
     }
 
@@ -413,7 +413,7 @@ class EventServiceImplTest {
         requestRepository.save(confirmed);
 
         List<EventShortDto> result = eventService.getAllEventsByFilters(
-                null, null, null, null, null, true, null, 0, 10);
+                null, null, null, null, null, true, null, 0, 10, "127.0.0.1");
 
         assertThat(result).extracting(EventShortDto::getTitle)
                 .containsExactlyInAnyOrder("Free", "Unlimited");
@@ -433,7 +433,7 @@ class EventServiceImplTest {
                 ));
 
         List<EventShortDto> result = eventService.getAllEventsByFilters(
-                null, null, null, null, null, null, "VIEWS", 0, 10);
+                null, null, null, null, null, null, "VIEWS", 0, 10, "127.0.0.1");
 
         assertThat(result).hasSize(2);
         assertThat(result.get(0).getTitle()).isEqualTo("B");
