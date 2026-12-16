@@ -12,6 +12,7 @@ import ru.practicum.event.EventsRepository;
 import ru.practicum.event.model.Event;
 import ru.practicum.exception.ConflictException;
 import ru.practicum.exception.NotFoundException;
+import ru.practicum.exception.ValidationException;
 import ru.practicum.request.RequestRepository;
 import ru.practicum.user.UserMapper;
 import ru.practicum.user.UserRepository;
@@ -48,18 +49,24 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional(readOnly = true)
     public List<UserDto> getUsers(List<Long> ids, Integer from, Integer size) {
-        Pageable pageable = PageRequest.of(from / size, size);
+        validatePagination(from, size);
 
-        Page<User> page;
-        if (ids == null || ids.isEmpty()) {
-            page = userRepository.findAll(pageable);
-        } else {
-            page = userRepository.findAllByIdIn(ids, pageable);
-        }
+        List<User> users = (ids == null || ids.isEmpty())
+                ? userRepository.findAllWithOffset(from, size)
+                : userRepository.findAllByIdInWithOffset(ids, from, size);
 
-        return page.getContent().stream()
+        return users.stream()
                 .map(userMapper::toUserDto)
                 .toList();
+    }
+
+    private void validatePagination(Integer from, Integer size) {
+        if (from == null || from < 0) {
+            throw new ValidationException("Параметр from не может быть отрицательным");
+        }
+        if (size == null || size <= 0) {
+            throw new ValidationException("Параметр size должен быть больше нуля");
+        }
     }
 
     @Override

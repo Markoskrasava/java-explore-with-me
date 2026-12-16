@@ -79,12 +79,7 @@ public class CategoryServiceImpl implements CategoryService {
     public List<CategoryDto> getAllCategories(Integer from, Integer size) {
         validatePagination(from, size);
 
-        Pageable pageable = PageRequest.of(0, from + size);
-        List<Category> page = categoryRepository.findAll(pageable).getContent();
-
-        return page.stream()
-                .skip(from)
-                .limit(size)
+        return categoryRepository.findAllWithOffset(from, size).stream()
                 .map(categoryMapper::toCategoryDto)
                 .toList();
     }

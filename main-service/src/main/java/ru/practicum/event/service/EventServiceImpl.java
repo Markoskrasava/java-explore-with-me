@@ -82,12 +82,19 @@ public class EventServiceImpl implements EventService {
     @Override
     @Transactional(readOnly = true)
     public List<EventShortDto> getAllEventsByUserId(Long userId, Integer from, Integer size) {
+        if (from == null || from < 0) {
+            throw new ValidationException("Параметр from не может быть отрицательным");
+        }
+        if (size == null || size <= 0) {
+            throw new ValidationException("Параметр size должен быть больше нуля");
+        }
         if (!userRepository.existsById(userId)) {
             throw new NotFoundException("Пользователь с id=" + userId + " не найден");
         }
 
-        Pageable pageable = PageRequest.of(from / size, size);
-        List<Event> events = eventRepository.findAllByInitiatorId(userId, pageable).getContent();
+        Pageable pageable = PageRequest.of(0, from + size);
+        List<Event> all = eventRepository.findAllByInitiatorId(userId, pageable).getContent();
+        List<Event> events = all.subList(Math.min(from, all.size()), Math.min(from + size, all.size()));
 
         return enrichShortDtos(events);
     }
@@ -155,10 +162,18 @@ public class EventServiceImpl implements EventService {
     public List<EventFullDto> getAllEventsByParams(List<Long> users, List<State> states, List<Long> categories,
                                                    LocalDateTime rangeStart, LocalDateTime rangeEnd,
                                                    Integer from, Integer size) {
-        Specification<Event> spec = buildAdminSpec(users, states, categories, rangeStart, rangeEnd);
-        Pageable pageable = PageRequest.of(from / size, size);
+        if (from == null || from < 0) {
+            throw new ValidationException("Параметр from не может быть отрицательным");
+        }
+        if (size == null || size <= 0) {
+            throw new ValidationException("Параметр size должен быть больше нуля");
+        }
 
-        List<Event> events = eventRepository.findAll(spec, pageable).getContent();
+        Specification<Event> spec = buildAdminSpec(users, states, categories, rangeStart, rangeEnd);
+        Pageable pageable = PageRequest.of(0, from + size);
+        List<Event> all = eventRepository.findAll(spec, pageable).getContent();
+        List<Event> events = all.subList(Math.min(from, all.size()), Math.min(from + size, all.size()));
+
         return enrichFullDtos(events);
     }
 
@@ -216,10 +231,15 @@ public class EventServiceImpl implements EventService {
                                                      LocalDateTime rangeStart, LocalDateTime rangeEnd,
                                                      Boolean onlyAvailable, String sort,
                                                      Integer from, Integer size, String ip) {
+        if (from == null || from < 0) {
+            throw new ValidationException("Параметр from не может быть отрицательным");
+        }
+        if (size == null || size <= 0) {
+            throw new ValidationException("Параметр size должен быть больше нуля");
+        }
         if (rangeStart != null && rangeEnd != null && rangeStart.isAfter(rangeEnd)) {
             throw new ValidationException("rangeStart не может быть позже rangeEnd");
         }
-
         if (rangeStart == null && rangeEnd == null) {
             rangeStart = LocalDateTime.now();
         }
@@ -233,8 +253,9 @@ public class EventServiceImpl implements EventService {
 
         List<Event> events;
         if (!sortByViews) {
-            Pageable pageable = PageRequest.of(from / size, size, dbSort);
-            events = eventRepository.findAll(spec, pageable).getContent();
+            Pageable pageable = PageRequest.of(0, from + size, dbSort);
+            List<Event> all = eventRepository.findAll(spec, pageable).getContent();
+            events = all.subList(Math.min(from, all.size()), Math.min(from + size, all.size()));
         } else {
             events = eventRepository.findAll(spec, dbSort);
 
@@ -245,9 +266,7 @@ public class EventServiceImpl implements EventService {
                             views.getOrDefault(a.getId(), 0L)))
                     .toList();
 
-            int fromIdx = Math.min(from, events.size());
-            int toIdx = Math.min(from + size, events.size());
-            events = events.subList(fromIdx, toIdx);
+            events = events.subList(Math.min(from, events.size()), Math.min(from + size, events.size()));
         }
 
         List<EventShortDto> dtos = enrichShortDtos(events);

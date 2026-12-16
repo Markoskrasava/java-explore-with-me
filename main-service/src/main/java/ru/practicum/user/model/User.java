@@ -24,6 +24,6 @@ public class User {
 
     @Email(message = "Должен присутствовать символ @")
     @NotBlank(message = "Email не может быть пустым")
-    @Column(name = "email")
+    @Column(name = "email", unique = true)
     private String email;
 }
