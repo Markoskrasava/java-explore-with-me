@@ -32,15 +32,18 @@ public class StatsServiceImpl implements StatsService {
 
     @Override
     public List<ViewStatsDto> findStats(LocalDateTime start, LocalDateTime end, List<String> uris) {
-        List<String> urisParam = (uris == null || uris.isEmpty()) ? null : uris;
-        return statsRepository.findStats(start, end, urisParam);
+        if (uris == null || uris.isEmpty()) {
+            return statsRepository.findStatsAll(start, end);
+        }
+        return statsRepository.findStatsByUris(start, end, uris);
     }
 
     @Override
     public List<ViewStatsDto> findUniqueStats(LocalDateTime start, LocalDateTime end, List<String> uris) {
-        List<String> urisParam = (uris == null || uris.isEmpty()) ? null : uris;
-        return statsRepository.findUniqueStats(start, end, urisParam);
+        if (uris == null || uris.isEmpty()) {
+            return statsRepository.findUniqueStatsAll(start, end);
+        }
+        return statsRepository.findUniqueStatsByUris(start, end, uris);
     }
-
 
 }

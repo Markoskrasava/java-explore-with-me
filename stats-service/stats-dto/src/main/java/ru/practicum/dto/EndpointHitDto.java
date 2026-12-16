@@ -25,6 +25,6 @@ public class EndpointHitDto {
     private String ip;
 
     @NotNull(message = "Дата и время не могут быть пустыми")
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") // Формат из ТЗ
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime timestamp;
 }
