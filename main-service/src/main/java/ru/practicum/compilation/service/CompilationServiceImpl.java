@@ -16,6 +16,7 @@ import ru.practicum.compilation.model.Compilation;
 import ru.practicum.event.EventsRepository;
 import ru.practicum.event.model.Event;
 import ru.practicum.exception.NotFoundException;
+import ru.practicum.exception.ValidationException;
 
 import java.util.List;
 
@@ -76,16 +77,18 @@ public class CompilationServiceImpl implements CompilationService {
     @Override
     @Transactional(readOnly = true)
     public List<CompilationDto> getAllCompilations(Boolean pinned, Integer from, Integer size) {
-        Pageable pageable = PageRequest.of(from / size, size);
-        Page<Compilation> page;
-
-        if (pinned == null) {
-            page = compilationRepository.findAll(pageable);
-        } else {
-            page = compilationRepository.findAllByPinned(pinned, pageable);
+        if (from == null || from < 0) {
+            throw new ValidationException("Параметр from не может быть отрицательным");
+        }
+        if (size == null || size <= 0) {
+            throw new ValidationException("Параметр size должен быть больше нуля");
         }
 
-        return page.getContent().stream()
+        List<Compilation> compilations = (pinned == null)
+                ? compilationRepository.findAllWithOffset(from, size)
+                : compilationRepository.findAllByPinnedWithOffset(pinned, from, size);
+
+        return compilations.stream()
                 .map(compilationMapper::toCompilationDto)
                 .toList();
     }

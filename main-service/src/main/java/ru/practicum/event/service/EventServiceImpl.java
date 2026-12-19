@@ -92,9 +92,13 @@ public class EventServiceImpl implements EventService {
             throw new NotFoundException("Пользователь с id=" + userId + " не найден");
         }
 
-        Pageable pageable = PageRequest.of(0, from + size);
+        int pageSize = (int) Math.min((long) from + size, Integer.MAX_VALUE);
+        Pageable pageable = PageRequest.of(0, pageSize, Sort.by("id"));
         List<Event> all = eventRepository.findAllByInitiatorId(userId, pageable).getContent();
-        List<Event> events = all.subList(Math.min(from, all.size()), Math.min(from + size, all.size()));
+
+        int start = Math.min(from, all.size());
+        int end = (int) Math.min((long) start + size, all.size());
+        List<Event> events = all.subList(start, end);
 
         return enrichShortDtos(events);
     }
@@ -170,9 +174,14 @@ public class EventServiceImpl implements EventService {
         }
 
         Specification<Event> spec = buildAdminSpec(users, states, categories, rangeStart, rangeEnd);
-        Pageable pageable = PageRequest.of(0, from + size);
+
+        int pageSize = (int) Math.min((long) from + size, Integer.MAX_VALUE);
+        Pageable pageable = PageRequest.of(0, pageSize, Sort.by("id"));
         List<Event> all = eventRepository.findAll(spec, pageable).getContent();
-        List<Event> events = all.subList(Math.min(from, all.size()), Math.min(from + size, all.size()));
+
+        int start = Math.min(from, all.size());
+        int end = (int) Math.min((long) start + size, all.size());
+        List<Event> events = all.subList(start, end);
 
         return enrichFullDtos(events);
     }
@@ -248,25 +257,34 @@ public class EventServiceImpl implements EventService {
 
         boolean sortByViews = "VIEWS".equalsIgnoreCase(sort);
         Sort dbSort = "EVENT_DATE".equalsIgnoreCase(sort)
-                ? Sort.by(Sort.Direction.ASC, "eventDate")
-                : Sort.unsorted();
+                ? Sort.by(Sort.Direction.ASC, "eventDate", "id")
+                : Sort.by("id");
 
         List<Event> events;
         if (!sortByViews) {
-            Pageable pageable = PageRequest.of(0, from + size, dbSort);
+            int pageSize = (int) Math.min((long) from + size, Integer.MAX_VALUE);
+            Pageable pageable = PageRequest.of(0, pageSize, dbSort);
             List<Event> all = eventRepository.findAll(spec, pageable).getContent();
-            events = all.subList(Math.min(from, all.size()), Math.min(from + size, all.size()));
+
+            int start = Math.min(from, all.size());
+            int end = (int) Math.min((long) start + size, all.size());
+            events = all.subList(start, end);
         } else {
             events = eventRepository.findAll(spec, dbSort);
 
             Map<Long, Long> views = getViewsBatch(events);
             events = events.stream()
-                    .sorted((a, b) -> Long.compare(
-                            views.getOrDefault(b.getId(), 0L),
-                            views.getOrDefault(a.getId(), 0L)))
+                    .sorted((a, b) -> {
+                        int cmp = Long.compare(
+                                views.getOrDefault(b.getId(), 0L),
+                                views.getOrDefault(a.getId(), 0L));
+                        return cmp != 0 ? cmp : Long.compare(a.getId(), b.getId());
+                    })
                     .toList();
 
-            events = events.subList(Math.min(from, events.size()), Math.min(from + size, events.size()));
+            int start = Math.min(from, events.size());
+            int end = (int) Math.min((long) start + size, events.size());
+            events = events.subList(start, end);
         }
 
         List<EventShortDto> dtos = enrichShortDtos(events);

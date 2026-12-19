@@ -20,4 +20,14 @@ public interface CompilationRepository extends JpaRepository<Compilation, Long> 
     @Query(value = "DELETE FROM compilation_events WHERE event_id IN (:eventIds)",
             nativeQuery = true)
     void deleteEventLinksByEventIds(@Param("eventIds") List<Long> eventIds);
+
+    @Query(value = "SELECT * FROM compilations ORDER BY id LIMIT :size OFFSET :from",
+            nativeQuery = true)
+    List<Compilation> findAllWithOffset(@Param("from") int from, @Param("size") int size);
+
+    @Query(value = "SELECT * FROM compilations WHERE pinned = :pinned ORDER BY id LIMIT :size OFFSET :from",
+            nativeQuery = true)
+    List<Compilation> findAllByPinnedWithOffset(@Param("pinned") boolean pinned,
+                                                @Param("from") int from,
+                                                @Param("size") int size);
 }
